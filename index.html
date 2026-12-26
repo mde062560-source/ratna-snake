@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>RATNA SNAKE</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    min-height: 100%;
+    background:
+      radial-gradient(ellipse at 50% 0%, #1e3a5f 0%, transparent 60%),
+      linear-gradient(180deg, #070b1a 0%, #0b1224 100%);
+    color: #e2e8f0;
+    font-family: "Segoe UI", "Nirmala UI", "Noto Sans Bengali", system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 18px 12px 24px; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .title {
+    font-size: clamp(2rem, 8vw, 2.8rem); font-weight: 900; letter-spacing: 4px;
+    background: linear-gradient(135deg, #fde68a 0%, #f59e0b 45%, #fbbf24 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 0 24px rgba(251,191,36,0.25);
+    margin-top: 6px;
+  }
+  .subtitle { font-size: 0.8rem; letter-spacing: 6px; color: #64748b; margin-top: 2px; text-transform: uppercase; }
+
+  .stats { display: flex; gap: 12px; margin: 16px 0; width: min(92vw, 420px); }
+  .stat {
+    flex: 1; text-align: center; padding: 10px 6px; border-radius: 14px;
+    background: rgba(30,41,59,0.6); border: 1px solid rgba(148,163,184,0.15);
+    backdrop-filter: blur(6px);
+  }
+  .stat small { display: block; color: #94a3b8; font-size: 0.75rem; letter-spacing: 1px; }
+  .stat b { font-size: 1.4rem; color: #fde68a; font-variant-numeric: tabular-nums; }
+
+  .board-wrap {
+    position: relative; width: min(92vw, 420px); padding: 8px; border-radius: 22px;
+    background: linear-gradient(145deg, #1e293b, #0f172a);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06),
+                0 0 0 1px rgba(56,189,248,0.12);
+  }
+  canvas {
+    display: block; width: 100%; border-radius: 14px; touch-action: none;
+    background: #0a1222;
+  }
+  .overlay {
+    position: absolute; inset: 8px; border-radius: 14px;
+    background: rgba(7,11,26,0.78); backdrop-filter: blur(4px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; gap: 14px; padding: 18px;
+    transition: opacity .25s;
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .overlay h2 { font-size: 1.5rem; color: #fde68a; letter-spacing: 2px; }
+  .overlay p { font-size: 1.02rem; line-height: 1.6; color: #cbd5e1; }
+
+  button.main {
+    border: none; cursor: pointer; padding: 13px 34px; border-radius: 999px;
+    font-size: 1.05rem; font-weight: 800; letter-spacing: 1px; color: #1c1408;
+    background: linear-gradient(135deg, #fde68a, #f59e0b);
+    box-shadow: 0 8px 22px rgba(245,158,11,0.35), inset 0 -2px 0 rgba(0,0,0,0.15);
+    transition: transform .1s;
+  }
+  button.main:active { transform: scale(0.96); }
+
+  .dpad { display: grid; margin-top: 18px; grid-template-columns: repeat(3, 60px); gap: 10px; }
+  .dpad button {
+    height: 56px; border: none; border-radius: 16px; cursor: pointer;
+    font-size: 1.3rem; color: #e2e8f0;
+    background: linear-gradient(180deg, #334155, #1e293b);
+    box-shadow: 0 6px 14px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+  .dpad button:active { transform: translateY(2px); }
+  .dpad .empty { visibility: hidden; }
+
+  .hint { margin-top: 18px; color: #64748b; font-size: 0.85rem; text-align: center; line-height: 1.6; }
+  #errorBox { display: none; margin-top: 12px; color: #fca5a5; font-size: 0.8rem; white-space: pre-wrap; max-width: 92vw; }
+</style>
+</head>
+<body>
+  <div class="title">RATNA SNAKE</div>
+  <div class="subtitle">Premium Edition</div>
+
+  <div class="stats">
+    <div class="stat"><small>স্কোর</small><b id="score">0</b></div>
+    <div class="stat"><small>সেরা</small><b id="best">0</b></div>
+  </div>
+
+  <div class="board-wrap" id="wrap">
+    <canvas id="board"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="overlayTitle">RATNA SNAKE</h2>
+      <p id="overlayText">শুরু করতে নিচের বাটন চাপুন</p>
+      <button class="main" id="startBtn">▶ খেলা শুরু করুন</button>
+    </div>
+  </div>
+
+  <div class="dpad">
+    <span class="empty"></span><button data-dir="up">▲</button><span class="empty"></span>
+    <button data-dir="left">◀</button><span class="empty"></span><button data-dir="right">▶</button>
+    <span class="empty"></span><button data-dir="down">▼</button><span class="empty"></span>
+  </div>
+
+  <p class="hint">কিবোর্ডের তীর / WASD • মোবাইলে সোয়াইপ বা নিচের বাটন<br>Space = পজ / চালু</p>
+  <pre id="errorBox"></pre>
+
+<script>
+window.addEventListener("error", e => {
+  const box = document.getElementById("errorBox");
+  box.style.display = "block";
+  box.textContent = "ত্রুটি: " + e.message;
+});
+
+(function () {
+  const canvas = document.getElementById("board");
+  const ctx = canvas.getContext("2d");
+  const scoreEl = document.getElementById("score");
+  const bestEl = document.getElementById("best");
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlayText = document.getElementById("overlayText");
+  const startBtn = document.getElementById("startBtn");
+
+  const GRID = 20;
+  const TICK_MS = 125;
+
+  let cell = 20, size = 400;
+  let snake = [], dir = { x: 1, y: 0 }, nextDir = { x: 1, y: 0 };
+  let food = { x: 0, y: 0 };
+  let score = 0, best = 0;
+  let state = "ready";
+  let lastTick = 0;
+  let particles = [];
+  let shake = 0;
+
+  try { best = Number(localStorage.getItem("ratnaSnakeBest") || 0); } catch (e) {}
+  bestEl.textContent = best;
+
+  function resize() {
+    const w = Math.floor(document.getElementById("wrap").clientWidth - 16);
+    const dpr = window.devicePixelRatio || 1;
+    size = w;
+    cell = size / GRID;
+    canvas.style.height = size + "px";
+    canvas.width = Math.floor(size * dpr);
+    canvas.height = Math.floor(size * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw(0);
+  }
+
+  function placeFood() {
+    let f;
+    do { f = { x: Math.floor(Math.random() * GRID), y: Math.floor(Math.random() * GRID) }; }
+    while (snake.some(s => s.x === f.x && s.y === f.y));
+    food = f;
+  }
+
+  function resetGame() {
+    const mid = Math.floor(GRID / 2);
+    snake = [{ x: mid, y: mid }, { x: mid - 1, y: mid }, { x: mid - 2, y: mid }];
+    dir = { x: 1, y: 0 }; nextDir = { x: 1, y: 0 };
+    score = 0; scoreEl.textContent = "0";
+    particles = [];
+    placeFood();
+  }
+
+  function startGame() {
+    resetGame();
+    state = "playing";
+    lastTick = performance.now();
+    overlay.classList.add("hidden");
+  }
+
+  function endGame() {
+    state = "over";
+    shake = 12;
+    overlayTitle.textContent = "GAME OVER";
+    overlayText.innerHTML = "স্কোর: <b style='color:#fde68a'>" + score + "</b>";
+    startBtn.textContent = "🔁 আবার খেলুন";
+    overlay.classList.remove("hidden");
+  }
+
+  function pauseGame() {
+    if (state !== "playing") return;
+    state = "paused";
+    overlayTitle.textContent = "PAUSED";
+    overlayText.textContent = "খেলা থামানো হয়েছে";
+    startBtn.textContent = "▶ চালু করুন";
+    overlay.classList.remove("hidden");
+  }
+
+  function resumeGame() {
+    if (state !== "paused") return;
+    state = "playing";
+    lastTick = performance.now();
+    overlay.classList.add("hidden");
+  }
+
+  function primaryAction() {
+    if (state === "playing") pauseGame();
+    else if (state === "paused") resumeGame();
+    else startGame();
+  }
+
+  function setDirection(x, y) {
+    if (state !== "playing") return;
+    if (x === -dir.x && y === -dir.y) return;
+    nextDir = { x, y };
+  }
+
+  function burst(x, y) {
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 1 + Math.random() * 3;
+      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1 });
+    }
+  }
+
+  function step() {
+    dir = nextDir;
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+    if (head.x < 0 || head.y < 0 || head.x >= GRID || head.y >= GRID) return endGame();
+    if (snake.some(s => s.x === head.x && s.y === head.y)) return endGame();
+
+    snake.unshift(head);
+    if (head.x === food.x && head.y === food.y) {
+      score += 10;
+      scoreEl.textContent = score;
+      burst((food.x + 0.5) * cell, (food.y + 0.5) * cell);
+      if (score > best) {
+        best = score;
+        bestEl.textContent = best;
+        try { localStorage.setItem("ratnaSnakeBest", String(best)); } catch (e) {}
+      }
+      placeFood();
+    } else {
+      snake.pop();
+    }
+  }
+
+  function roundRectPath(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  }
+
+  function draw(now) {
+    ctx.save();
+    if (shake > 0) {
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      shake *= 0.85;
+      if (shake < 0.5) shake = 0;
+    }
+
+    const bg = ctx.createRadialGradient(size / 2, size / 2, size * 0.1, size / 2, size / 2, size * 0.75);
+    bg.addColorStop(0, "#15233d");
+    bg.addColorStop(1, "#0a1222");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.strokeStyle = "rgba(96,165,250,0.06)";
+    ctx.lineWidth = 1;
+    for (let i = 1; i < GRID; i++) {
+      ctx.beginPath(); ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, size); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * cell); ctx.lineTo(size, i * cell); ctx.stroke();
+    }
+
+    const pulse = 1 + Math.sin((now || 0) / 180) * 0.08;
+    const fx = (food.x + 0.5) * cell, fy = (food.y + 0.5) * cell;
+    const glow = ctx.createRadialGradient(fx, fy, 0, fx, fy, cell * 1.1 * pulse);
+    glow.addColorStop(0, "rgba(248,113,113,0.55)");
+    glow.addColorStop(1, "rgba(248,113,113,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(fx, fy, cell * 1.1 * pulse, 0, Math.PI * 2); ctx.fill();
+
+    const orb = ctx.createRadialGradient(fx - cell * 0.12, fy - cell * 0.12, 1, fx, fy, cell * 0.38);
+    orb.addColorStop(0, "#fecaca");
+    orb.addColorStop(0.5, "#ef4444");
+    orb.addColorStop(1, "#991b1b");
+    ctx.fillStyle = orb;
+    ctx.beginPath(); ctx.arc(fx, fy, cell * 0.36 * pulse, 0, Math.PI * 2); ctx.fill();
+
+    const n = snake.length;
+    for (let i = n - 1; i >= 0; i--) {
+      const s = snake[i];
+      const t = i / Math.max(1, n - 1);
+      const inset = cell * (0.1 + t * 0.08);
+      const x = s.x * cell + inset, y = s.y * cell + inset;
+      const w = cell - inset * 2;
+
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      roundRectPath(x + 2, y + 3, w, w, cell * 0.3);
+      ctx.fill();
+
+      const g = ctx.createLinearGradient(x, y, x + w, y + w);
+      if (i === 0) {
+        g.addColorStop(0, "#bef264");
+        g.addColorStop(1, "#16a34a");
+      } else {
+        const hue = 140 - t * 20;
+        g.addColorStop(0, `hsl(${hue}, 70%, ${58 - t * 18}%)`);
+        g.addColorStop(1, `hsl(${hue}, 65%, ${36 - t * 12}%)`);
+      }
+      ctx.fillStyle = g;
+      roundRectPath(x, y, w, w, cell * 0.3);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(255,255,255,0.18)";
+      roundRectPath(x + w * 0.15, y + w * 0.12, w * 0.5, w * 0.22, cell * 0.12);
+      ctx.fill();
+    }
+
+    const head = snake[0];
+    if (head) {
+      const cx = (head.x + 0.5) * cell, cy = (head.y + 0.5) * cell;
+      const off = cell * 0.18;
+      let ex1, ey1, ex2, ey2;
+      if (dir.x === 1)      { ex1 = cx + off; ey1 = cy - off; ex2 = cx + off; ey2 = cy + off; }
+      else if (dir.x === -1){ ex1 = cx - off; ey1 = cy - off; ex2 = cx - off; ey2 = cy + off; }
+      else if (dir.y === -1){ ex1 = cx - off; ey1 = cy - off; ex2 = cx + off; ey2 = cy - off; }
+      else                  { ex1 = cx - off; ey1 = cy + off; ex2 = cx + off; ey2 = cy + off; }
+      [[ex1, ey1], [ex2, ey2]].forEach(([x, y]) => {
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(x, y, cell * 0.12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(x + dir.x * cell * 0.03, y + dir.y * cell * 0.03, cell * 0.06, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    particles = particles.filter(p => p.life > 0);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.vx *= 0.92; p.vy *= 0.92; p.life -= 0.035;
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath(); ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  function loop(now) {
+    if (state === "playing" && now - lastTick >= TICK_MS) {
+      lastTick = now;
+      step();
+    }
+    draw(now);
+    requestAnimationFrame(loop);
+  }
+
+  const KEYS = {
+    ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+    w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
+    W: [0, -1], S: [0, 1], A: [-1, 0], D: [1, 0]
+  };
+
+  document.addEventListener("keydown", e => {
+    if (e.code === "Space") { e.preventDefault(); primaryAction(); return; }
+    if (KEYS[e.key]) {
+      e.preventDefault();
+      if (state === "ready" || state === "over") startGame();
+      setDirection(KEYS[e.key][0], KEYS[e.key][1]);
+    }
+  });
+
+  let touchStart = null;
+  canvas.addEventListener("touchstart", e => {
+    const t = e.touches[0];
+    touchStart = { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+
+  canvas.addEventListener("touchend", e => {
+    if (!touchStart) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(dx) < 24 && Math.abs(dy) < 24) { primaryAction(); return; }
+    if (state === "ready" || state === "over") startGame();
+    if (Math.abs(dx) > Math.abs(dy)) setDirection(dx > 0 ? 1 : -1, 0);
+    else setDirection(0, dy > 0 ? 1 : -1);
+  });
+
+  const MAP = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  document.querySelectorAll(".dpad button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (state === "ready" || state === "over") startGame();
+      const m = MAP[btn.dataset.dir];
+      setDirection(m[0], m[1]);
+    });
+  });
+
+  startBtn.addEventListener("click", primaryAction);
+  startBtn.addEventListener("touchend", e => { e.preventDefault(); primaryAction(); });
+
+  window.addEventListener("resize", resize);
+
+  resetGame();
+  resize();
+  state = "ready";
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
